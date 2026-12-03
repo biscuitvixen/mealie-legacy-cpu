@@ -74,9 +74,12 @@ without checking the CPU would still get through.
 
 ## Updates
 
-Dependabot proposes each new Mealie release a week after it is
-published. The pull request builds and tests the new image, and
-merging it publishes the tag.
+Dependabot proposes each new Mealie release as a pull request, which
+builds and tests the new image; merging it publishes the tag. Its
+seven-day cooldown cannot apply to Mealie, because Dependabot reads
+publication dates from Docker Hub only and lets an image from any other
+registry through at once, so a pull request is merged no sooner than a
+week after the release it proposes.
 
 ## Licence
 

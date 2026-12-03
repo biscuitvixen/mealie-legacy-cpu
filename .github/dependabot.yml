@@ -12,6 +12,9 @@ updates:
     schedule:
       interval: monthly
     # A compromised release is usually caught and pulled within days.
+    # Dependabot dates releases on Docker Hub only, so this holds back
+    # Debian but not Mealie, which is on GHCR: its pull requests wait a
+    # week before merging instead.
     cooldown:
       default-days: 7
 
