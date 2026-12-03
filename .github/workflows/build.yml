@@ -20,10 +20,29 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.upstream.outputs.tag }}
+      publish: ${{ steps.changed.outputs.publish }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      # Only the Dockerfile decides what the image contains, so a push that
+      # leaves it alone publishes nothing and the tag stays where it is. A
+      # push whose previous commit is unknown, such as the first push or a
+      # force-push, publishes.
+      - name: Check whether the image changed
+        id: changed
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null &&
+             git diff --quiet "$BEFORE" "$GITHUB_SHA" -- Dockerfile; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
 
       # The image is tagged with the upstream release it is built from.
       - name: Read the upstream image
@@ -56,11 +75,11 @@ jobs:
       # Hand the tested image to the publish job, so the bytes pushed are
       # the bytes tested; the NumPy build does not reproduce to the byte.
       - name: Save the tested image
-        if: github.event_name == 'push'
+        if: steps.changed.outputs.publish == 'true'
         run: docker save mealie-legacy-cpu:test | zstd -T0 > image.tar.zst
 
       - uses: actions/upload-artifact@v7.0.2
-        if: github.event_name == 'push'
+        if: steps.changed.outputs.publish == 'true'
         with:
           name: image
           path: image.tar.zst
@@ -69,7 +88,7 @@ jobs:
 
   publish:
     needs: test
-    if: github.event_name == 'push'
+    if: needs.test.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write   # create the release and its git tag
