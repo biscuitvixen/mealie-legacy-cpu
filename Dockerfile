@@ -39,4 +39,8 @@ USER root
 RUN --mount=type=bind,from=numpy,source=/wheels,target=/wheels \
     pip install --no-cache-dir --no-deps --force-reinstall /wheels/numpy-*.whl \
  && pip check
-USER 911
+
+# Upstream starts as root and its entrypoint drops to PUID:PGID, 911 by
+# default. Starting as 911 skips the root step, so PUID and PGID have no
+# effect and a data volume from upstream keeps working as it is.
+USER 911:911
