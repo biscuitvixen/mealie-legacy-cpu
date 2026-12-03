@@ -1,0 +1,26 @@
+# Updates arrive as pull requests, which build and test the image; merging
+# one publishes it.
+version: 2
+updates:
+  # Mealie in the Dockerfile and Debian in the CPU test. Major releases
+  # are proposed too: this image follows upstream, and holding back a
+  # migration is the job of whoever pins it.
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /test
+    schedule:
+      interval: monthly
+    # A compromised release is usually caught and pulled within days.
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
