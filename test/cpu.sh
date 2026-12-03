@@ -1,7 +1,7 @@
 #!/bin/sh
-# Imports Mealie from IMAGE on an emulated pre-SSE4.2 CPU and fails
-# unless the import exits with EXPECTED, 0 for a working image and 132
-# for one that dies on an illegal instruction.
+# Imports Mealie and its compiled modules from IMAGE on an emulated
+# pre-SSE4.2 CPU and fails unless the imports exit with EXPECTED, 0 for
+# a working image and 132 for one that dies on an illegal instruction.
 #
 # Usage: test/cpu.sh IMAGE EXPECTED
 set -eu

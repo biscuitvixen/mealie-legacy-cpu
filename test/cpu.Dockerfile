@@ -1,4 +1,4 @@
-# Imports Mealie inside an image on an emulated AMD K10 CPU (QEMU's
+# Runs imports.py inside an image on an emulated AMD K10 CPU (QEMU's
 # Opteron_G3: SSE3, POPCNT and SSE4a, no SSSE3 or SSE4.x) and records
 # the exit code. An instruction the CPU lacks ends the import with
 # SIGILL, exit code 132.
@@ -20,9 +20,10 @@ RUN apt-get update \
 
 FROM --platform=linux/amd64 ${BASE} AS run
 COPY --from=qemu /usr/bin/qemu-x86_64 /bin/busybox /usr/local/bin/
+COPY imports.py /imports.py
 # Importing the app creates /app/data, which only root can do here.
 USER root
-RUN ["/usr/local/bin/busybox", "sh", "-c", "ulimit -c 0; /usr/local/bin/qemu-x86_64 -cpu Opteron_G3 /opt/mealie/bin/python -c 'import numpy, mealie.app'; echo $? > /exit-code"]
+RUN ["/usr/local/bin/busybox", "sh", "-c", "ulimit -c 0; /usr/local/bin/qemu-x86_64 -cpu Opteron_G3 /opt/mealie/bin/python /imports.py; echo $? > /exit-code"]
 
 FROM scratch
 COPY --from=run /exit-code /
