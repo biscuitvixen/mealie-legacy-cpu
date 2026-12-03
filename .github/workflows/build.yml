@@ -1,0 +1,31 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: null
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build --tag mealie-legacy-cpu:test .
+
+      # Upstream must still fail under emulation, or the emulated CPU no
+      # longer reproduces the fault and a pass below would mean nothing.
+      - name: Upstream Mealie dies on the old CPU
+        run: |
+          upstream=$(sed -n 's/^FROM \([^ ]*\) AS numpy$/\1/p' Dockerfile)
+          test/cpu.sh "$upstream" 132
+
+      - name: The rebuilt image imports on the old CPU
+        run: test/cpu.sh mealie-legacy-cpu:test 0
