@@ -12,20 +12,97 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.upstream.outputs.tag }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
+      # The image is tagged with the upstream release it is built from.
+      - name: Read the upstream image
+        id: upstream
+        run: |
+          image=$(sed -n 's/^FROM \([^ ]*\) AS numpy$/\1/p' Dockerfile)
+          tag=${image#*:}
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag%%@*}" >> "$GITHUB_OUTPUT"
+
       - name: Build the image
-        run: docker build --tag mealie-legacy-cpu:test .
+        run: |
+          docker build --tag mealie-legacy-cpu:test \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.licenses=AGPL-3.0-only" \
+            --label "org.opencontainers.image.description=Mealie with NumPy rebuilt for x86-64 CPUs that predate SSE4.2" \
+            .
 
       # Upstream must still fail under emulation, or the emulated CPU no
       # longer reproduces the fault and a pass below would mean nothing.
       - name: Upstream Mealie dies on the old CPU
-        run: |
-          upstream=$(sed -n 's/^FROM \([^ ]*\) AS numpy$/\1/p' Dockerfile)
-          test/cpu.sh "$upstream" 132
+        env:
+          UPSTREAM: ${{ steps.upstream.outputs.image }}
+        run: test/cpu.sh "$UPSTREAM" 132
 
       - name: The rebuilt image imports on the old CPU
         run: test/cpu.sh mealie-legacy-cpu:test 0
+
+      # Hand the tested image to the publish job, so the bytes pushed are
+      # the bytes tested; the NumPy build does not reproduce to the byte.
+      - name: Save the tested image
+        if: github.event_name == 'push'
+        run: docker save mealie-legacy-cpu:test | zstd -T0 > image.tar.zst
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: github.event_name == 'push'
+        with:
+          name: image
+          path: image.tar.zst
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # create the release and its git tag
+      packages: write   # push the image to GHCR
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    env:
+      TAG: ${{ needs.test.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: image
+
+      # A rebuild of the same upstream release moves the tag to the new
+      # image; the old one stays pullable by digest.
+      - name: Push the image
+        id: push
+        run: |
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          zstd -dc image.tar.zst | docker load
+          docker tag mealie-legacy-cpu:test "$image:$TAG"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image:$TAG"
+          echo "ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$image:$TAG")" >> "$GITHUB_OUTPUT"
+          docker logout ghcr.io
+
+      # One release per upstream version, created with its git tag on the
+      # first build; each rebuild adds its digest to the notes.
+      - name: Record the release
+        env:
+          REF: ${{ steps.push.outputs.ref }}
+        run: |
+          line="- \`$REF\` from $GITHUB_SHA"
+          if notes=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body 2>/dev/null); then
+            printf '%s\n%s\n' "$notes" "$line" |
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file -
+          else
+            printf 'Mealie %s with NumPy rebuilt for x86-64 CPUs that predate SSE4.2.\n\nImages published under this tag:\n\n%s\n' "$TAG" "$line" |
+              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes-file -
+          fi
