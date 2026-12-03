@@ -17,7 +17,7 @@
 # Both stages start from the same upstream image, so the wheel is
 # compiled against the Python and glibc it runs on, and the compiler
 # stays behind in the first stage.
-FROM ghcr.io/mealie-recipes/mealie:v3.31.0@sha256:97e21ac96e9a8d1ee15aaf558ba3f14998936b9d6f334e40ebb4c6c2127dc12f AS numpy
+FROM ghcr.io/mealie-recipes/mealie:v3.32.0@sha256:fcf6e2da559d9cc5f8409218c735a5d95d41ba3dfb1796013807acea8258a112 AS numpy
 
 USER root
 RUN apt-get update \
@@ -33,7 +33,7 @@ RUN version=$(python -c 'import importlib.metadata as m; print(m.version("numpy"
       -Csetup-args=-Dallow-noblas=true \
       "numpy==${version}"
 
-FROM ghcr.io/mealie-recipes/mealie:v3.31.0@sha256:97e21ac96e9a8d1ee15aaf558ba3f14998936b9d6f334e40ebb4c6c2127dc12f
+FROM ghcr.io/mealie-recipes/mealie:v3.32.0@sha256:fcf6e2da559d9cc5f8409218c735a5d95d41ba3dfb1796013807acea8258a112
 
 USER root
 RUN --mount=type=bind,from=numpy,source=/wheels,target=/wheels \
