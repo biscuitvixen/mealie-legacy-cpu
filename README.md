@@ -1,7 +1,5 @@
 # mealie-legacy-cpu
 
-<!-- HOOK: your line here -->
-
 > [!NOTE]
 > This image is built for the AMD Turion II Neo N54L in an HP ProLiant
 > MicroServer: a 2010 K10 core with SSE3, POPCNT and SSE4a, and no
